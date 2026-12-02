@@ -106,7 +106,9 @@ def do_update(c, u):
         print("already current")
         return
     steamcmd = _steamcmd()
-    before = _snapshot(DS / "install") if (DS / "install").exists() else {}
+    # a diff is only sound against the build the server holds; with no such copy, everything goes up
+    base = (DS / "install").exists() and _local_buildid() == have
+    before = _snapshot(DS / "install") if base else {}
     import subprocess
     subprocess.run([str(steamcmd), "+force_install_dir", str(DS / "install"), "+login", "anonymous",
                     "+app_update", str(SERVER_APPID), "-beta", "public", "validate", "+quit"],
@@ -146,6 +148,8 @@ def do_update(c, u):
                 sys.exit("the server still answers 5 min after stop: nothing swapped; the .new files wait")
             time.sleep(5)
         time.sleep(15)                                   # the process writes its saves on the way out
+        t.close()                                        # the session drops while the server stops
+        t, s = _sftp()
         for k in changed:
             if exists(REMOTE_GAME + k):
                 s.posix_rename(REMOTE_GAME + k, REMOTE_GAME + k + ".old")
